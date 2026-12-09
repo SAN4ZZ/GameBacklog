@@ -124,7 +124,7 @@ func routes(db *sql.DB) http.Handler {
 }
 func consume(db *sql.DB) {
 	ctx := context.Background()
-	k := kafka.NewReader(kafka.ReaderConfig{Brokers: []string{"kafka:9092"}, Topic: "library.entry.changed", GroupID: "catalog"})
+	k := kafka.NewReader(kafka.ReaderConfig{Brokers: []string{"kafka:9092"}, Topic: "library.entry.changed", GroupID: "catalog", WatchPartitionChanges: true, PartitionWatchInterval: 3 * time.Second})
 	for {
 		msg, e := k.FetchMessage(ctx)
 		if e != nil {
