@@ -1,0 +1,8 @@
+syntax="proto3";
+package games;
+option go_package="backlog/api";
+service Catalog { rpc GetGame(ID) returns(Game); rpc FindSimilarGames(ID) returns(Matches); }
+message ID { int64 id=1; }
+message Game { int64 id=1; string title=2; string genre=3; repeated string tags=4; string age=5; string cover=6; string description=7; }
+message Match { Game game=1; int32 score=2; repeated string reasons=3; }
+message Matches { repeated Match items=1; }
