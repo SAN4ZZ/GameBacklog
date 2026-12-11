@@ -2,7 +2,7 @@ services:
   db:
     image: postgres:16
     environment: {POSTGRES_PASSWORD: demo}
-    volumes: [pg:/var/lib/postgresql/data, "./init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    volumes: [pg:/var/lib/postgresql/data, "./init.sql:/docker-entrypoint-initdb.d/init.sql:ro", "./scripts/seed-games.sql:/seed-games.sql:ro"]
     healthcheck:
       test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres"]
       interval: 3s
