@@ -1,0 +1,836 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "GameBacklog API",
+    "version": "1.0"
+  },
+  "tags": [
+    {
+      "name": "Catalog"
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/v1/games/{id}": {
+      "get": {
+        "operationId": "Catalog_GetGame",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/gamesGame"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
+    "/v1/games/{id}/similar": {
+      "get": {
+        "operationId": "Catalog_FindSimilarGames",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/gamesMatches"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
+    "/games": {
+      "get": {
+        "summary": "Найти игры",
+        "tags": [
+          "Каталог"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/GameCard"
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      },
+      "post": {
+        "summary": "Добавить игру",
+        "tags": [
+          "Каталог"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/GameInput"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "$ref": "#/definitions/GameCard"
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/games/{id}": {
+      "get": {
+        "summary": "Карточка игры",
+        "tags": [
+          "Каталог"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "$ref": "#/definitions/GameCard"
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Изменить карточку",
+        "tags": [
+          "Каталог"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/GameInput"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "$ref": "#/definitions/GameCard"
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/games/{id}/stats": {
+      "get": {
+        "summary": "Общая статистика",
+        "tags": [
+          "Каталог"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "completed": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "average_rating": {
+                  "type": "number",
+                  "x-nullable": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "summary": "Список аккаунтов",
+        "tags": [
+          "Личная библиотека"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Account"
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      },
+      "post": {
+        "summary": "Создать аккаунт",
+        "tags": [
+          "Личная библиотека"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "$ref": "#/definitions/Account"
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/users/{id}": {
+      "get": {
+        "summary": "Выбрать аккаунт",
+        "tags": [
+          "Личная библиотека"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "$ref": "#/definitions/Account"
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/users/{id}/library": {
+      "get": {
+        "summary": "Коллекция",
+        "tags": [
+          "Личная библиотека"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "favorite",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/LibraryItem"
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      },
+      "post": {
+        "summary": "Добавить в коллекцию",
+        "tags": [
+          "Личная библиотека"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "game_id": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "$ref": "#/definitions/Entry"
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/users/{id}/library/{game}": {
+      "patch": {
+        "summary": "Обновить прогресс",
+        "tags": [
+          "Личная библиотека"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "game",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/Entry"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "$ref": "#/definitions/Entry"
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Удалить из коллекции",
+        "tags": [
+          "Личная библиотека"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "game",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "x-nullable": true
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/users/{id}/recommendations": {
+      "get": {
+        "summary": "Получить рекомендации",
+        "tags": [
+          "Личная библиотека"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "game_id",
+            "in": "query",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Recommendation"
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/users/{id}/stats": {
+      "get": {
+        "summary": "Личная статистика",
+        "tags": [
+          "Личная библиотека"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "games": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "completed": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "hours": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "gamesGame": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "title": {
+          "type": "string"
+        },
+        "genre": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "age": {
+          "type": "string"
+        },
+        "cover": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "gamesMatch": {
+      "type": "object",
+      "properties": {
+        "game": {
+          "$ref": "#/definitions/gamesGame"
+        },
+        "score": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "gamesMatches": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/gamesMatch"
+          }
+        }
+      }
+    },
+    "protobufAny": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {}
+    },
+    "rpcStatus": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/protobufAny"
+          }
+        }
+      }
+    },
+    "GameCard": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "title": {
+          "type": "string"
+        },
+        "genre": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "age": {
+          "type": "string"
+        },
+        "cover": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "GameInput": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "genre": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "age": {
+          "type": "string"
+        },
+        "cover": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "Account": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "Entry": {
+      "type": "object",
+      "properties": {
+        "Status": {
+          "type": "string",
+          "enum": [
+            "planned",
+            "playing",
+            "completed",
+            "dropped"
+          ]
+        },
+        "Hours": {
+          "type": "number",
+          "minimum": 0
+        },
+        "Rating": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "x-nullable": true
+        },
+        "Favorite": {
+          "type": "boolean"
+        }
+      }
+    },
+    "LibraryItem": {
+      "type": "object",
+      "properties": {
+        "game_id": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "Status": {
+          "type": "string",
+          "enum": [
+            "planned",
+            "playing",
+            "completed",
+            "dropped"
+          ]
+        },
+        "Hours": {
+          "type": "number",
+          "minimum": 0
+        },
+        "Rating": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "x-nullable": true
+        },
+        "Favorite": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Recommendation": {
+      "type": "object",
+      "properties": {
+        "game": {
+          "$ref": "#/definitions/GameCard"
+        },
+        "score": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

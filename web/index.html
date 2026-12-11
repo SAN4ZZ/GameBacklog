@@ -1,6 +1,6 @@
 <!doctype html><meta charset=utf-8><title>Игровая библиотека</title>
 <style>body{font:18px system-ui;max-width:850px;margin:3rem auto}button,input,select{padding:.45rem;margin:.25rem}article{padding:1rem;border-bottom:1px solid #ccc}output{color:#963}</style>
-<h1>Игровая библиотека</h1><label>Аккаунт <select id="accounts"></select></label><input id="username" placeholder="Имя нового аккаунта"><button id="create">Создать</button>
+<a href="/docs/">Swagger UI</a><h1>Игровая библиотека</h1><label>Аккаунт <select id="accounts"></select></label><input id="username" placeholder="Имя нового аккаунта"><button id="create">Создать</button>
 <details><summary>Добавить игру в каталог</summary><form id="gameform"><input name="title" placeholder="Название" required><input name="genre" placeholder="Жанр" required><input name="tags" placeholder="Теги через запятую"><input name="age" placeholder="Возраст"><input name="cover" placeholder="Ссылка на обложку"><input name="description" placeholder="Описание"><button>Добавить</button></form></details><p><input id="search" placeholder="Поиск по названию"><button id="catalog">Каталог</button><button id="library">Мои игры</button></p><output id="msg"></output><main></main>
 <script>
 const $=s=>document.querySelector(s), main=$('main'), user=()=>{if(!$('#accounts').value)throw Error('Выберите аккаунт');return '/users/'+$('#accounts').value}

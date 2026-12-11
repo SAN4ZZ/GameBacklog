@@ -35,3 +35,8 @@
 go test -coverpkg=./cmd/...,./domain,./internal/... -coverprofile=coverage.out ./...
 go tool cover -func=coverage.out
 ```
+
+## Swagger и gRPC-Gateway
+Откройте http://localhost:8080/docs/ и нажмите Try it out у нужного метода. Полная спецификация доступна по /swagger.json. Два метода каталога имеют HTTP-аннотации в api/game.proto: GET /v1/games/{id} и GET /v1/games/{id}/similar. Эти запросы проходят через сгенерированный gRPC-Gateway. Остальные REST-маршруты реализованы в Go и документированы в той же спецификации. Личная библиотека вызывает каталог напрямую по gRPC.
+
+Сгенерированные файлы включены в Git. После изменения контракта выполните scripts/generate.sh из окружения с Python 3, protoc, protoc-gen-go v1.36.5, protoc-gen-go-grpc v1.5.1, protoc-gen-grpc-gateway и protoc-gen-openapiv2 v2.25.1.

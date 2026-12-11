@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.5.1
 // - protoc             v5.29.3
-// source: api/game.proto
+// source: game.proto
 
 package api
 
@@ -155,5 +155,5 @@ var Catalog_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "api/game.proto",
+	Metadata: "game.proto",
 }
