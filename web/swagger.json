@@ -597,6 +597,64 @@
           }
         }
       }
+    },
+    "/users/{id}/avatar": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "type": "integer",
+          "format": "int64"
+        }
+      ],
+      "get": {
+        "summary": "Аватар профиля",
+        "produces": [
+          "image/jpeg",
+          "image/png"
+        ],
+        "responses": {
+          "200": {
+            "description": "Изображение",
+            "schema": {
+              "type": "file"
+            }
+          },
+          "204": {
+            "description": "Аватар ещё не задан"
+          }
+        }
+      },
+      "put": {
+        "summary": "Сохранить аватар",
+        "consumes": [
+          "image/jpeg",
+          "image/png"
+        ],
+        "parameters": [
+          {
+            "name": "image",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "binary"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Аватар сохранён"
+          },
+          "400": {
+            "description": "Некорректное изображение"
+          },
+          "413": {
+            "description": "Файл больше 512 КиБ"
+          }
+        }
+      }
     }
   },
   "definitions": {

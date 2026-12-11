@@ -2,8 +2,13 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>GameBacklog · Игровая библиотека</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
 <body><header><div class="brand"><strong>GameBacklog</strong><a href="/docs/">Swagger UI ↗</a></div>
 <nav aria-label="Разделы"><button id="catalog">Каталог</button><button id="library">Мои игры</button></nav>
-<label>Профиль <select id="accounts"></select></label></header>
-<section class="tools"><details><summary>Новый профиль</summary><div><input id="username" aria-label="Имя нового профиля" placeholder="Имя профиля"><button id="create">Создать</button></div></details>
-<details><summary>Добавить игру в каталог</summary><form id="gameform"><input name="title" placeholder="Название" required><input name="genre" placeholder="Жанр" required><input name="tags" placeholder="Теги через запятую"><input name="age" placeholder="Возраст"><input name="cover" placeholder="Ссылка на обложку"><input name="description" placeholder="Описание"><button>Добавить</button></form></details></section>
+<button id="profile" aria-haspopup="dialog"><span class="avatar" id="avatar"></span><span id="profile-name">Профиль</span></button></header>
+<dialog id="profiles" aria-labelledby="profile-title"><form method="dialog" class="close"><button aria-label="Закрыть">×</button></form>
+<h2 id="profile-title">Профиль</h2><label>Активный профиль<select id="accounts"></select></label>
+<label>Загрузить аватар<input type="file" id="avatar-file" accept="image/png,image/jpeg,image/webp"></label><output id="profile-msg"></output>
+<form id="new-profile"><input id="username" required aria-label="Имя нового профиля" placeholder="Имя нового профиля"><button>Создать</button></form></dialog>
+<dialog id="editor" aria-labelledby="edit-title"><form method="dialog" class="close"><button aria-label="Закрыть">×</button></form><h2 id="edit-title"></h2>
+<form id="progress"><label>Статус<select name="status"></select></label><label>Отыграно часов<input name="hours" type="number" min="0" step="any" required></label><label>Оценка из 10<input name="rating" type="number" min="1" max="10"></label><label><input name="favorite" type="checkbox"> В избранном</label><button>Сохранить</button></form><button id="similar">Похожие игры</button> <button id="remove">Удалить из библиотеки</button><output id="edit-msg"></output></dialog>
+<section class="tools"><details><summary>Добавить игру в каталог</summary><form id="gameform"><input name="title" placeholder="Название" required><input name="genre" placeholder="Жанр" required><input name="tags" placeholder="Теги через запятую"><input name="age" placeholder="Возраст"><input name="cover" placeholder="Ссылка на обложку"><input name="description" placeholder="Описание"><button>Добавить</button></form></details></section>
 <h1 id="view-title">Каталог игр</h1><section id="filters"><input id="search" type="search" placeholder="Найти игру по названию" aria-label="Поиск по названию"><select id="genre" aria-label="Жанр"></select><span id="count"></span></section>
 <output id="msg" aria-live="polite"></output><main></main></body></html>

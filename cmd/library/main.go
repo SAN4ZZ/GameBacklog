@@ -30,6 +30,7 @@ func main() {
 }
 func routes(db *sql.DB, catalog pb.CatalogClient) http.Handler {
 	m := http.NewServeMux()
+	avatarRoutes(m, db)
 	c.Route(m, "POST /users", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var u struct{ Name string }
 		if json.NewDecoder(r.Body).Decode(&u) != nil || strings.TrimSpace(u.Name) == "" {

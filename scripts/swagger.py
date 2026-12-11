@@ -42,4 +42,9 @@ route("patch",lib+"/{game}","Обновить прогресс",ref("Entry"),ref
 route("delete",lib+"/{game}","Удалить из коллекции",{"x-nullable":True})
 route("get","/users/{id}/recommendations","Получить рекомендации",arr(ref("Recommendation")),query=["game_id"])
 route("get","/users/{id}/stats","Личная статистика",obj(games=integer,completed=integer,hours={"type":"number"}))
+doc["paths"]["/users/{id}/avatar"] = {
+    "parameters":[{"name":"id","in":"path","required":True,**integer}],
+    "get":{"summary":"Аватар профиля","produces":["image/jpeg","image/png"],"responses":{"200":{"description":"Изображение","schema":{"type":"file"}},"204":{"description":"Аватар ещё не задан"}}},
+    "put":{"summary":"Сохранить аватар","consumes":["image/jpeg","image/png"],"parameters":[{"name":"image","in":"body","required":True,"schema":{"type":"string","format":"binary"}}],"responses":{"204":{"description":"Аватар сохранён"},"400":{"description":"Некорректное изображение"},"413":{"description":"Файл больше 512 КиБ"}}}
+}
 Path("web/swagger.json").write_text(json.dumps(doc,ensure_ascii=False,indent=2)+"\n")
