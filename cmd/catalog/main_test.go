@@ -11,38 +11,66 @@ import (
 	"time"
 )
 
+// TestCatalog проверяет пять маршрутов каталога на тестовой базе.
 func TestCatalog(t *testing.T) {
-	db, m, e := sqlmock.New()
-	if e != nil {
-		t.Fatal(e)
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
 	}
 	defer db.Close()
-	h := routes(db)
-	for _, c := range []struct{ method, path, body, sql string }{{"GET", "/games", "", "select"}, {"GET", "/games/1", "", "select"}, {"POST", "/games", `{"title":"Test","genre":"RPG"}`, "insert"}, {"PATCH", "/games/1", `{"genre":"RPG"}`, "update"}, {"GET", "/games/1/stats", "", "select"}} {
-		m.ExpectQuery(c.sql).WillReturnRows(sqlmock.NewRows([]string{"json"}).AddRow(`{"id":1}`))
+	handler := routes(db)
+	cases := []struct{ method, path, body, sql string }{
+		{"GET", "/games", "", "select"},
+		{"GET", "/games/1", "", "select"},
+		{"POST", "/games", `{"title":"Test","genre":"RPG"}`, "insert"},
+		{"PATCH", "/games/1", `{"genre":"RPG"}`, "update"},
+		{"GET", "/games/1/stats", "", "select"},
+	}
+	for _, test := range cases {
+		mock.ExpectQuery(test.sql).WillReturnRows(sqlmock.NewRows([]string{"json"}).
+			AddRow(`{"id":1}`))
 		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest(c.method, c.path, strings.NewReader(c.body)))
+		handler.ServeHTTP(w, httptest.NewRequest(test.method, test.path, strings.NewReader(test.body)))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), "id") {
 			t.Fatal(w.Body.String())
 		}
 	}
-	s := catalog{db: db, cache: redis.NewClient(&redis.Options{Addr: "127.0.0.1:1", MaxRetries: -1, DialTimeout: time.Millisecond})}
-	game := func() {
-		m.ExpectQuery("select data").WithArgs(int64(1)).WillReturnRows(sqlmock.NewRows([]string{"data"}).AddRow(`{"genre":"RPG","tags":["city"]}`))
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
 	}
-	game()
-	g, e := s.GetGame(context.Background(), &pb.ID{Id: 1})
-	if e != nil || g.Id != 1 {
-		t.Fatal(g, e)
+}
+
+// TestSimilarGames проверяет подбор и порядок игр при недоступном Redis.
+func TestSimilarGames(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
 	}
-	game()
-	m.ExpectQuery("select revision").WillReturnRows(sqlmock.NewRows([]string{"revision"}).AddRow("1"))
-	m.ExpectQuery("select id,data").WillReturnRows(sqlmock.NewRows([]string{"id", "data"}).AddRow(2, `{"genre":"other","tags":["city"]}`).AddRow(3, `{"genre":"RPG"}`).AddRow(4, `{"genre":"other"}`))
-	r, e := s.FindSimilarGames(context.Background(), &pb.ID{Id: 1})
-	if e != nil || len(r.Items) != 2 || r.Items[0].Game.Id != 3 {
-		t.Fatal(r, e)
+	defer db.Close()
+	service := catalog{db: db, cache: redis.NewClient(&redis.Options{Addr: "127.0.0.1:1", MaxRetries: -1, DialTimeout: time.Millisecond})}
+	defer service.cache.Close()
+	// Оба вызова начинают с чтения одной и той же игры.
+	expectGame := func() {
+		mock.ExpectQuery("select data").WithArgs(int64(1)).WillReturnRows(sqlmock.NewRows([]string{"data"}).
+			AddRow(`{"genre":"RPG","tags":["city"]}`))
 	}
-	if e = m.ExpectationsWereMet(); e != nil {
-		t.Fatal(e)
+	expectGame()
+	game, err := service.GetGame(context.Background(), &pb.ID{Id: 1})
+	if err != nil || game.Id != 1 {
+		t.Fatal(game, err)
+	}
+	expectGame()
+	mock.ExpectQuery("select revision").WillReturnRows(sqlmock.NewRows([]string{"revision"}).
+		AddRow("1"))
+	mock.ExpectQuery("select id,data").WillReturnRows(sqlmock.NewRows([]string{"id", "data"}).
+		AddRow(2, `{"genre":"other","tags":["city"]}`).
+		AddRow(3, `{"genre":"RPG"}`).
+		AddRow(4, `{"genre":"other"}`))
+	matches, err := service.FindSimilarGames(context.Background(), &pb.ID{Id: 1})
+	if err != nil || len(matches.Items) != 2 || matches.Items[0].Game.Id != 3 {
+		t.Fatal(matches, err)
+	}
+	if err = mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
 	}
 }

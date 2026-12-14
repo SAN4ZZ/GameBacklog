@@ -3,28 +3,50 @@ package publisher
 import (
 	"context"
 	"database/sql"
-	"github.com/segmentio/kafka-go"
 	"log"
 	"time"
+
+	"github.com/segmentio/kafka-go"
 )
 
+// Run проверяет очередь outbox. Когда очередь пуста или Kafka недоступна, ждёт секунду.
 func Run(db *sql.DB) {
-	w := &kafka.Writer{Addr: kafka.TCP("kafka:9092"), Topic: "library.entry.changed", RequiredAcks: kafka.RequireAll, AllowAutoTopicCreation: true}
-	for {
-		var id int64
-		var b []byte
-		e := db.QueryRow("select id,jsonb_build_object('Version',id,'User',user_id,'Game',game_id,'Data',data) from outbox order by id limit 1").Scan(&id, &b)
-		if e == nil {
-			e = w.WriteMessages(context.Background(), kafka.Message{Value: b})
-			if e == nil {
-				_, e = db.Exec("delete from outbox where id=$1", id)
-			}
-		}
-		if e != nil {
-			if e != sql.ErrNoRows {
-				log.Print(e)
-			}
-			time.Sleep(time.Second)
-		}
+	writer := &kafka.Writer{
+		Addr:                   kafka.TCP("kafka:9092"),
+		Topic:                  "library.entry.changed",
+		RequiredAcks:           kafka.RequireAll,
+		AllowAutoTopicCreation: true,
 	}
+	for {
+		err := sendNext(db, writer)
+		if err == nil {
+			continue
+		}
+		if err != sql.ErrNoRows {
+			log.Print(err)
+		}
+		time.Sleep(time.Second)
+	}
+}
+
+// sendNext удаляет событие только после подтверждения Kafka. Номер записи служит версией.
+func sendNext(db *sql.DB, writer *kafka.Writer) error {
+	const query = `select id, jsonb_build_object(
+   'Version', id, 'User', user_id, 'Game', game_id, 'Data', data
+ )
+ from outbox order by id limit 1`
+	var eventID int64
+	var data []byte
+	err := db.QueryRow(query).Scan(&eventID, &data)
+	if err != nil {
+		return err
+	}
+
+	message := kafka.Message{Value: data}
+	err = writer.WriteMessages(context.Background(), message)
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec("delete from outbox where id=$1", eventID)
+	return err
 }

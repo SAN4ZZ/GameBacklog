@@ -1,24 +1,19 @@
 package main
 
 import (
-	pb "backlog/api"
-	"backlog/domain"
-	c "backlog/internal/common"
-	"backlog/internal/consumer"
 	"context"
 	"database/sql"
-	"encoding/json"
-	"errors"
+	"log"
+	"net"
+	"net/http"
+
+	pb "backlog/api"
+	"backlog/internal/common"
+	"backlog/internal/consumer"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
-	"log"
-	"net"
-	"net/http"
-	"sort"
-	"strings"
-	"time"
 )
 
 type catalog struct {
@@ -27,107 +22,40 @@ type catalog struct {
 	cache *redis.Client
 }
 
-func (s *catalog) get(id int64) (*pb.Game, error) {
-	var b []byte
-	e := s.db.QueryRow("select data from games where id=$1", id).Scan(&b)
-	if e != nil {
-		return nil, e
-	}
-	g := new(pb.Game)
-	e = json.Unmarshal(b, g)
-	g.Id = id
-	return g, e
-}
-func (s *catalog) GetGame(ctx context.Context, id *pb.ID) (*pb.Game, error) { return s.get(id.Id) }
-func (s *catalog) FindSimilarGames(ctx context.Context, id *pb.ID) (*pb.Matches, error) {
-	g, e := s.get(id.Id)
-	if e != nil {
-		return nil, e
-	}
-	var version string
-	if e = s.db.QueryRow("select revision::text from catalog_version").Scan(&version); e != nil {
-		return nil, e
-	}
-	key := version + ":" + id.String()
-	res := new(pb.Matches)
-	if b, e := s.cache.Get(ctx, key).Bytes(); e == nil && json.Unmarshal(b, res) == nil {
-		return res, nil
-	}
-	rows, e := s.db.QueryContext(ctx, "select id,data from games where id<>$1 order by id", id.Id)
-	if e != nil {
-		return nil, e
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var b []byte
-		var n int64
-		if e = rows.Scan(&n, &b); e != nil {
-			return nil, e
-		}
-		x := new(pb.Game)
-		if e = json.Unmarshal(b, x); e != nil {
-			return nil, e
-		}
-		x.Id = n
-		p, r := domain.Score(g.Genre, x.Genre, g.Tags, x.Tags)
-		if p > 0 {
-			res.Items = append(res.Items, &pb.Match{Game: x, Score: int32(p), Reasons: r})
-		}
-	}
-	if e = rows.Err(); e != nil {
-		return nil, e
-	}
-	sort.SliceStable(res.Items, func(i, j int) bool { return res.Items[i].Score > res.Items[j].Score })
-	b, _ := json.Marshal(res)
-	s.cache.Set(ctx, key, b, time.Minute)
-	return res, nil
-}
+// main запускает каталог. gRPC и чтение Kafka работают в фоне, HTTP принимает запросы сайта.
 func main() {
-	db := c.DB()
-	s := &catalog{db: db, cache: redis.NewClient(&redis.Options{Addr: "redis:6379"})}
-	l, e := net.Listen("tcp", ":50051")
-	if e != nil {
-		log.Fatal(e)
-	}
-	srv := grpc.NewServer()
-	pb.RegisterCatalogServer(srv, s)
-	go srv.Serve(l)
+	db := common.DB()
+	service := &catalog{db: db, cache: redis.NewClient(&redis.Options{Addr: "redis:6379"})}
+	go service.serveGRPC()
 	go consumer.Run(db)
-	gateway := runtime.NewServeMux()
-	if err := pb.RegisterCatalogHandlerFromEndpoint(context.Background(), gateway, "localhost:50051", []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}); err != nil {
-		log.Fatal(err)
-	}
 	mux := http.NewServeMux()
-	mux.Handle("/v1/", gateway)
+	mux.Handle("/v1/", grpcGateway())
 	mux.Handle("/", routes(db))
 	log.Fatal(http.ListenAndServe(":8080", mux))
 }
-func routes(db *sql.DB) http.Handler {
-	m := http.NewServeMux()
-	c.Route(m, "GET /games", func(w http.ResponseWriter, r *http.Request) (any, error) {
-		return c.Query(db, "select coalesce(jsonb_agg(data||jsonb_build_object('id',id) order by id),'[]') from games where data->>'title' ilike '%'||$1||'%'", r.URL.Query().Get("q"))
-	})
-	c.Route(m, "GET /games/{id}", func(w http.ResponseWriter, r *http.Request) (any, error) {
-		return c.Query(db, "select data||jsonb_build_object('id',id) from games where id=$1", r.PathValue("id"))
-	})
-	for _, p := range []string{"POST /games", "PATCH /games/{id}"} {
-		c.Route(m, p, func(w http.ResponseWriter, r *http.Request) (any, error) {
-			var b json.RawMessage
-			var g pb.Game
-			if json.NewDecoder(r.Body).Decode(&b) != nil || json.Unmarshal(b, &g) != nil {
-				return nil, errors.New("invalid game")
-			}
-			if r.Method == "POST" {
-				if strings.TrimSpace(g.Title) == "" || g.Genre == "" {
-					return nil, errors.New("title and genre required")
-				}
-				return c.Query(db, "insert into games(data) values($1) returning data||jsonb_build_object('id',id)", b)
-			}
-			return c.Query(db, "update games set data=data||$1::jsonb where id=$2 returning data||jsonb_build_object('id',id)", b, r.PathValue("id"))
-		})
+
+// serveGRPC открывает порт, по которому библиотека вызывает GetGame и FindSimilarGames.
+func (service *catalog) serveGRPC() {
+	listener, err := net.Listen("tcp", ":50051")
+	if err != nil {
+		log.Fatal(err)
 	}
-	c.Route(m, "GET /games/{id}/stats", func(w http.ResponseWriter, r *http.Request) (any, error) {
-		return c.Query(db, "select jsonb_build_object('completed',count(*) filter(where data->>'Status'='completed'),'average_rating',avg((data->>'Rating')::int)) from projection where game_id=$1", r.PathValue("id"))
-	})
-	return m
+	server := grpc.NewServer()
+	pb.RegisterCatalogServer(server, service)
+	log.Fatal(server.Serve(listener))
+}
+
+// grpcGateway позволяет вызвать те же методы через HTTP по адресам /v1/.
+func grpcGateway() http.Handler {
+	gateway := runtime.NewServeMux()
+	options := []grpc.DialOption{
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		// Шлюз обращается к локальному серверу, настройки из DNS ему не нужны.
+		grpc.WithDisableServiceConfig(),
+	}
+	err := pb.RegisterCatalogHandlerFromEndpoint(context.Background(), gateway, "localhost:50051", options)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return gateway
 }

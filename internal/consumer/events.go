@@ -4,34 +4,55 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"github.com/segmentio/kafka-go"
 	"log"
 	"time"
+
+	"github.com/segmentio/kafka-go"
 )
 
+// Run читает изменения библиотеки. Получение подтверждаем только после записи в базу каталога.
 func Run(db *sql.DB) {
 	ctx := context.Background()
-	k := kafka.NewReader(kafka.ReaderConfig{Brokers: []string{"kafka:9092"}, Topic: "library.entry.changed", GroupID: "catalog", WatchPartitionChanges: true, PartitionWatchInterval: 3 * time.Second})
+	reader := kafka.NewReader(kafka.ReaderConfig{
+		Brokers:                []string{"kafka:9092"},
+		Topic:                  "library.entry.changed",
+		GroupID:                "catalog",
+		WatchPartitionChanges:  true,
+		PartitionWatchInterval: 3 * time.Second,
+	})
 	for {
-		msg, e := k.FetchMessage(ctx)
-		if e != nil {
-			log.Print(e)
+		message, err := reader.FetchMessage(ctx)
+		if err != nil {
+			log.Print(err)
 			time.Sleep(time.Second)
 			continue
 		}
-		var ev struct {
-			User, Game, Version int64
-			Data                json.RawMessage
+		// После аварийного выхода Compose перезапустит каталог и Kafka снова выдаст неподтверждённое сообщение.
+		if err := applyEvent(db, message.Value); err != nil {
+			log.Fatal(err)
 		}
-		if e = json.Unmarshal(msg.Value, &ev); e != nil {
-			log.Fatal(e)
-		}
-		_, e = db.Exec("insert into projection values($1,$2,$3,$4) on conflict(user_id,game_id) do update set version=excluded.version,data=excluded.data where projection.version<excluded.version", ev.User, ev.Game, ev.Version, ev.Data)
-		if e != nil {
-			log.Fatal(e)
-		}
-		if e = k.CommitMessages(ctx, msg); e != nil {
-			log.Fatal(e)
+		if err := reader.CommitMessages(ctx, message); err != nil {
+			log.Fatal(err)
 		}
 	}
+}
+
+// applyEvent хранит последнюю версию записи для пары пользователь–игра.
+// Условие where защищает статистику от повторных и запоздавших сообщений.
+func applyEvent(db *sql.DB, data []byte) error {
+	var event struct {
+		User    int64
+		Game    int64
+		Version int64
+		Data    json.RawMessage
+	}
+	if err := json.Unmarshal(data, &event); err != nil {
+		return err
+	}
+	const query = `insert into projection(user_id,game_id,version,data) values($1,$2,$3,$4)
+ on conflict(user_id,game_id) do update
+ set version=excluded.version, data=excluded.data
+ where projection.version < excluded.version`
+	_, err := db.Exec(query, event.User, event.Game, event.Version, event.Data)
+	return err
 }

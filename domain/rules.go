@@ -2,28 +2,32 @@ package domain
 
 import "strings"
 
-func Score(genre, other string, tags, candidates []string) (int, []string) {
+// Score даёт три балла за общий жанр и один за каждый уникальный общий тег.
+// Вместе с суммой возвращаем причины совпадения для карточки рекомендации.
+func Score(genre, candidateGenre string, tags, candidateTags []string) (int, []string) {
 	points := 0
 	var reasons []string
-	if strings.EqualFold(genre, other) && genre != "" {
-		points = 3
+	if genre != "" && strings.EqualFold(genre, candidateGenre) {
+		points += 3
 		reasons = append(reasons, "Жанр: "+genre)
 	}
-	set := map[string]bool{}
-	for _, t := range tags {
-		set[strings.ToLower(t)] = true
+	remainingTags := make(map[string]bool)
+	for _, tag := range tags {
+		remainingTags[strings.ToLower(tag)] = true
 	}
-	for _, t := range candidates {
-		k := strings.ToLower(t)
-		if k != "" && set[k] {
-			points++
-			reasons = append(reasons, t)
-			delete(set, k)
+	for _, tag := range candidateTags {
+		key := strings.ToLower(tag)
+		if key == "" || !remainingTags[key] {
+			continue
 		}
+		points++
+		reasons = append(reasons, tag)
+		delete(remainingTags, key)
 	}
 	return points, reasons
 }
 
+// Entry хранит данные о прохождении. nil в Rating означает, что оценку ещё не поставили.
 type Entry struct {
 	Status   string
 	Hours    float64
@@ -31,6 +35,20 @@ type Entry struct {
 	Favorite bool
 }
 
-func (e Entry) Valid() bool {
-	return (e.Status == "planned" || e.Status == "playing" || e.Status == "completed" || e.Status == "dropped") && e.Hours >= 0 && (e.Rating == nil || (*e.Rating >= 1 && *e.Rating <= 10))
+// Valid проверяет статус, неотрицательное время и необязательную оценку от 1 до 10.
+func (entry Entry) Valid() bool {
+	switch entry.Status {
+	case "planned", "playing", "completed", "dropped":
+	// Допустимые статусы из формы библиотеки.
+	default:
+		return false
+	}
+	if entry.Hours < 0 {
+		return false
+	}
+	if entry.Rating == nil {
+		return true
+	}
+	rating := *entry.Rating
+	return rating >= 1 && rating <= 10
 }
