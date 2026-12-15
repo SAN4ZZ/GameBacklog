@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-type fakeCatalog struct{ pb.CatalogClient }
+type fakeCatalog struct{}
 
 // GetGame имитирует успешную проверку игры без запуска каталога.
 func (fakeCatalog) GetGame(context.Context, *pb.ID, ...grpc.CallOption) (*pb.Game, error) {

@@ -2,17 +2,22 @@ package consumer
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"log"
 	"time"
 
+	"backlog/internal/store"
 	"github.com/segmentio/kafka-go"
 )
 
+type Reader interface {
+	FetchMessage(context.Context) (kafka.Message, error)
+	CommitMessages(context.Context, ...kafka.Message) error
+}
+
 // Run читает изменения библиотеки. Получение подтверждаем только после записи в базу каталога.
-func Run(db *sql.DB) {
-	ctx := context.Background()
+func Run(db store.Pool) {
+
 	reader := kafka.NewReader(kafka.ReaderConfig{
 		Brokers:                []string{"kafka:9092"},
 		Topic:                  "library.entry.changed",
@@ -20,6 +25,10 @@ func Run(db *sql.DB) {
 		WatchPartitionChanges:  true,
 		PartitionWatchInterval: 3 * time.Second,
 	})
+	consume(context.Background(), db, reader)
+}
+
+func consume(ctx context.Context, db store.Pool, reader Reader) {
 	for {
 		message, err := reader.FetchMessage(ctx)
 		if err != nil {
@@ -39,7 +48,7 @@ func Run(db *sql.DB) {
 
 // applyEvent хранит последнюю версию записи для пары пользователь–игра.
 // Условие where защищает статистику от повторных и запоздавших сообщений.
-func applyEvent(db *sql.DB, data []byte) error {
+func applyEvent(db store.Pool, data []byte) error {
 	var event struct {
 		User    int64
 		Game    int64

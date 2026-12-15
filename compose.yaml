@@ -21,12 +21,17 @@ services:
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic library.entry.changed --partitions 1 --replication-factor 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
   catalog:
     build: .
     command: /catalog
     restart: on-failure
     environment: {DATABASE_URL: "postgres://postgres:demo@db/catalog?sslmode=disable"}
-    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}, kafka: {condition: service_started}}
+    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}, kafka: {condition: service_healthy}}
   library:
     build: .
     command: /library

@@ -6,11 +6,16 @@ import (
 	"log"
 	"time"
 
+	"backlog/internal/store"
 	"github.com/segmentio/kafka-go"
 )
 
+type Writer interface {
+	WriteMessages(context.Context, ...kafka.Message) error
+}
+
 // Run проверяет очередь outbox. Когда очередь пуста или Kafka недоступна, ждёт секунду.
-func Run(db *sql.DB) {
+func Run(db store.Pool) {
 	writer := &kafka.Writer{
 		Addr:                   kafka.TCP("kafka:9092"),
 		Topic:                  "library.entry.changed",
@@ -30,7 +35,7 @@ func Run(db *sql.DB) {
 }
 
 // sendNext удаляет событие только после подтверждения Kafka. Номер записи служит версией.
-func sendNext(db *sql.DB, writer *kafka.Writer) error {
+func sendNext(db store.Pool, writer Writer) error {
 	const query = `select id, jsonb_build_object(
    'Version', id, 'User', user_id, 'Game', game_id, 'Data', data
  )

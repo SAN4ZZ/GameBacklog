@@ -1,7 +1,6 @@
 package main
 
 import (
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -9,10 +8,11 @@ import (
 
 	pb "backlog/api"
 	"backlog/internal/common"
+	"backlog/internal/store"
 )
 
 // routes связывает запросы сайта с функциями каталога.
-func routes(db *sql.DB) http.Handler {
+func routes(db store.Pool) http.Handler {
 	service := &catalog{db: db}
 	mux := http.NewServeMux()
 	common.Route(mux, "GET /games", service.listGames)

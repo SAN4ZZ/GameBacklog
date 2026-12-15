@@ -7,12 +7,13 @@ import (
 	"os"
 	"time"
 
+	"backlog/internal/store"
 	// Регистрируем драйвер PostgreSQL под именем pgx.
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 // DB подключается к базе текущего сервиса и ждёт запуска PostgreSQL до 60 попыток.
-func DB() *sql.DB {
+func DB() store.Pool {
 	db, err := sql.Open("pgx", os.Getenv("DATABASE_URL"))
 	if err != nil {
 		log.Fatal(err)
@@ -28,7 +29,7 @@ func DB() *sql.DB {
 }
 
 // Query читает одну колонку с готовым JSON. RawMessage сохраняет его как объект или массив.
-func Query(db *sql.DB, query string, args ...any) (any, error) {
+func Query(db store.Pool, query string, args ...any) (any, error) {
 	var data []byte
 	err := db.QueryRow(query, args...).Scan(&data)
 	return json.RawMessage(data), err

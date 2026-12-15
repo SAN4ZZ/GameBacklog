@@ -1,20 +1,20 @@
 package main
 
 import (
-	"database/sql"
 	"log"
 	"net/http"
 
 	pb "backlog/api"
 	"backlog/internal/common"
 	"backlog/internal/publisher"
+	"backlog/internal/store"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
 
 // Библиотека хранит записи в своей базе, а сведения об играх запрашивает у каталога.
 type library struct {
-	db      *sql.DB
+	db      store.Pool
 	catalog pb.CatalogClient
 }
 
@@ -35,7 +35,7 @@ func main() {
 }
 
 // routes показывает, какая функция отвечает за каждый запрос к библиотеке.
-func routes(db *sql.DB, catalog pb.CatalogClient) http.Handler {
+func routes(db store.Pool, catalog pb.CatalogClient) http.Handler {
 	service := &library{db: db, catalog: catalog}
 	mux := http.NewServeMux()
 	common.Route(mux, "POST /users", service.createUser)

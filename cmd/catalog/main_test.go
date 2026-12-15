@@ -47,8 +47,7 @@ func TestSimilarGames(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	service := catalog{db: db, cache: redis.NewClient(&redis.Options{Addr: "127.0.0.1:1", MaxRetries: -1, DialTimeout: time.Millisecond})}
-	defer service.cache.Close()
+	service := catalog{db: db, cache: unavailableCache{}}
 	// Оба вызова начинают с чтения одной и той же игры.
 	expectGame := func() {
 		mock.ExpectQuery("select data").WithArgs(int64(1)).WillReturnRows(sqlmock.NewRows([]string{"data"}).
@@ -73,4 +72,14 @@ func TestSimilarGames(t *testing.T) {
 	if err = mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)
 	}
+}
+
+type unavailableCache struct{}
+
+func (unavailableCache) Get(context.Context, string) *redis.StringCmd {
+	return redis.NewStringResult("", context.DeadlineExceeded)
+}
+
+func (unavailableCache) Set(context.Context, string, any, time.Duration) *redis.StatusCmd {
+	return redis.NewStatusResult("", context.DeadlineExceeded)
 }

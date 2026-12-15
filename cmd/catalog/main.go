@@ -2,24 +2,33 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"log"
 	"net"
 	"net/http"
+	"time"
 
 	pb "backlog/api"
 	"backlog/internal/common"
 	"backlog/internal/consumer"
+	"backlog/internal/store"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
 
+// Cache хранит результаты подбора похожих игр.
+type Cache interface {
+	Get(context.Context, string) *redis.StringCmd
+	Set(context.Context, string, any, time.Duration) *redis.StatusCmd
+}
+
+var _ pb.CatalogServer = (*catalog)(nil)
+
 type catalog struct {
 	pb.UnimplementedCatalogServer
-	db    *sql.DB
-	cache *redis.Client
+	db    store.Pool
+	cache Cache
 }
 
 // main запускает каталог. gRPC и чтение Kafka работают в фоне, HTTP принимает запросы сайта.
