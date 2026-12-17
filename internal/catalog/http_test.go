@@ -1,14 +1,16 @@
-package main
+package catalog
 
 import (
-	pb "backlog/api"
 	"context"
-	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/redis/go-redis/v9"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	pb "backlog/api"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/redis/go-redis/v9"
 )
 
 // TestCatalog проверяет пять маршрутов каталога на тестовой базе.
@@ -18,7 +20,7 @@ func TestCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	handler := routes(db)
+	handler := New(db, unavailableCache{}).Routes()
 	cases := []struct{ method, path, body, sql string }{
 		{"GET", "/games", "", "select"},
 		{"GET", "/games/1", "", "select"},
@@ -47,7 +49,7 @@ func TestSimilarGames(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	service := catalog{db: db, cache: unavailableCache{}}
+	service := New(db, unavailableCache{})
 	// Оба вызова начинают с чтения одной и той же игры.
 	expectGame := func() {
 		mock.ExpectQuery("select data").WithArgs(int64(1)).WillReturnRows(sqlmock.NewRows([]string{"data"}).

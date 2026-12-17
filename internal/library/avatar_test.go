@@ -1,4 +1,4 @@
-package main
+package library
 
 import (
 	"bytes"
@@ -17,7 +17,7 @@ func TestAvatar(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	handler := routes(db, fakeCatalog{})
+	handler := New(db, fakeCatalog{}).Routes()
 	const path = "/users/1/avatar"
 
 	var picture bytes.Buffer
@@ -47,7 +47,7 @@ func TestAvatar(t *testing.T) {
 
 // TestInvalidAvatar проверяет, что сервер отклоняет обычный текст и слишком большой файл.
 func TestInvalidAvatar(t *testing.T) {
-	handler := routes(nil, fakeCatalog{})
+	handler := New(nil, fakeCatalog{}).Routes()
 	const path = "/users/1/avatar"
 	invalid := httptest.NewRecorder()
 	handler.ServeHTTP(invalid, httptest.NewRequest("PUT", path, bytes.NewReader([]byte("text"))))

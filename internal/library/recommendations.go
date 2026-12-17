@@ -1,4 +1,4 @@
-package main
+package library
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 )
 
 // recommendations запрашивает общий список по gRPC и убирает игры из личной коллекции.
-func (service *library) recommendations(request *http.Request) (any, error) {
+func (service *Service) recommendations(request *http.Request) (any, error) {
 	gameID, err := strconv.ParseInt(request.URL.Query().Get("game_id"), 10, 64)
 	if err != nil {
 		return nil, err
@@ -25,13 +25,12 @@ func (service *library) recommendations(request *http.Request) (any, error) {
 }
 
 // newGames оставляет до пяти игр в том порядке, в котором их прислал каталог.
-func (service *library) newGames(userID string, matches []*pb.Match) ([]*pb.Match, error) {
+func (service *Service) newGames(userID string, matches []*pb.Match) ([]*pb.Match, error) {
 	const limit = 5
-	const query = "select exists(select 1 from entries where user_id=$1 and game_id=$2)"
+
 	result := []*pb.Match{}
 	for _, match := range matches {
-		var alreadyAdded bool
-		err := service.db.QueryRow(query, userID, match.Game.Id).Scan(&alreadyAdded)
+		alreadyAdded, err := service.hasGame(userID, match.Game.Id)
 		if err != nil {
 			return nil, err
 		}

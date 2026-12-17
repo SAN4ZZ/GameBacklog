@@ -1,14 +1,16 @@
-package main
+package library
 
 import (
-	pb "backlog/api"
 	"context"
 	"errors"
-	"github.com/DATA-DOG/go-sqlmock"
-	"google.golang.org/grpc"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	pb "backlog/api"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"google.golang.org/grpc"
 )
 
 type fakeCatalog struct{}
@@ -30,7 +32,7 @@ func TestLibrary(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	handler := routes(db, fakeCatalog{})
+	handler := New(db, fakeCatalog{}).Routes()
 	// Отправляем запрос прямо в обработчик и проверяем код и текст ответа.
 	call := func(method, path, body string, status int, want string) {
 		t.Helper()

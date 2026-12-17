@@ -1,8 +1,7 @@
-package main
+package library
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -20,7 +19,7 @@ type entryKey struct {
 }
 
 // addGame проверяет игру через gRPC до открытия транзакции, чтобы не занимать базу ожиданием.
-func (service *library) addGame(request *http.Request) (any, error) {
+func (service *Service) addGame(request *http.Request) (any, error) {
 	userID, err := strconv.ParseInt(request.PathValue("id"), 10, 64)
 	if err != nil {
 		return nil, err
@@ -52,7 +51,7 @@ func (service *library) addGame(request *http.Request) (any, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec("insert into entries(user_id,game_id,data) values($1,$2,$3)", key.userID, key.gameID, data)
+	err = insertEntry(tx, key, data)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +59,7 @@ func (service *library) addGame(request *http.Request) (any, error) {
 }
 
 // updateGame накладывает поля из PATCH поверх старой записи. Пропущенные поля сохраняются.
-func (service *library) updateGame(request *http.Request) (any, error) {
+func (service *Service) updateGame(request *http.Request) (any, error) {
 	key, err := keyFromPath(request)
 	if err != nil {
 		return nil, err
@@ -87,7 +86,7 @@ func (service *library) updateGame(request *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, err = tx.Exec("update entries set data=$3 where user_id=$1 and game_id=$2", key.userID, key.gameID, data)
+	err = updateEntry(tx, key, data)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +94,7 @@ func (service *library) updateGame(request *http.Request) (any, error) {
 }
 
 // removeGame удаляет запись и передаёт каталогу JSON null вместо прежней оценки и статуса.
-func (service *library) removeGame(request *http.Request) (any, error) {
+func (service *Service) removeGame(request *http.Request) (any, error) {
 	key, err := keyFromPath(request)
 	if err != nil {
 		return nil, err
@@ -113,7 +112,7 @@ func (service *library) removeGame(request *http.Request) (any, error) {
 	if !entry.Valid() {
 		return nil, errors.New("invalid status, hours or rating")
 	}
-	_, err = tx.Exec("delete from entries where user_id=$1 and game_id=$2", key.userID, key.gameID)
+	err = deleteEntry(tx, key)
 	if err != nil {
 		return nil, err
 	}
@@ -128,28 +127,4 @@ func keyFromPath(request *http.Request) (entryKey, error) {
 	}
 	gameID, err := strconv.ParseInt(request.PathValue("game"), 10, 64)
 	return entryKey{userID: userID, gameID: gameID}, err
-}
-
-// loadForUpdate блокирует запись до конца транзакции, чтобы два изменения не затёрли друг друга.
-func loadForUpdate(tx *sql.Tx, key entryKey) (domain.Entry, error) {
-	const query = "select data from entries where user_id=$1 and game_id=$2 for update"
-	var data []byte
-	var entry domain.Entry
-	err := tx.QueryRow(query, key.userID, key.gameID).Scan(&data)
-	if err != nil {
-		return entry, err
-	}
-	err = json.Unmarshal(data, &entry)
-	return entry, err
-}
-
-// commitWithEvent сохраняет изменение и событие вместе. Позже publisher отправит событие в Kafka.
-// Если до Commit произошла ошибка, отложенный Rollback отменит обе записи. После Commit он ничего не меняет.
-func commitWithEvent(tx *sql.Tx, key entryKey, data []byte) (any, error) {
-	const query = "insert into outbox(user_id,game_id,data) values($1,$2,$3)"
-	_, err := tx.Exec(query, key.userID, key.gameID, data)
-	if err != nil {
-		return nil, err
-	}
-	return json.RawMessage(data), tx.Commit()
 }
